@@ -29,12 +29,12 @@
 Из корня проекта в PowerShell:
 
 ```powershell
-python -m venv .venv-analytics
-.\.venv-analytics\Scripts\python -m pip install -r analytics/requirements.txt
-.\.venv-analytics\Scripts\python -m jupyterlab analytics/notebooks/weather_analysis.ipynb
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r analytics/requirements.txt
+.\.venv\Scripts\python -m jupyterlab analytics/notebooks/weather_analysis.ipynb
 ```
 
-Добавьте локальное окружение .venv-analytics в .git/info/exclude либо используйте виртуальное окружение за пределами репозитория. Не включайте его в коммиты.
+Добавьте локальное окружение .venv в .git/info/exclude либо используйте виртуальное окружение за пределами репозитория. Не включайте его в коммиты.
 
 В локальном .env задайте CLICKHOUSE_PASSWORD для существующего ClickHouse. Notebook по умолчанию использует localhost, порт 8123, пользователя weather_user и базу weather. Для другого адреса доступны CLICKHOUSE_HOST, CLICKHOUSE_PORT, CLICKHOUSE_USER. Существующий .env не перезаписывайте и не коммитьте. Запустите ячейки последовательно (Run All), затем сохраните Notebook. Перед публикацией результатов проверьте, что выводы не содержат секретов.
 
@@ -51,4 +51,6 @@ Notebook проверяет дубли справочника и неизвес�
 - JSON читается, все Python-ячейки компилируются.
 - Обе ячейки графиков выполнены на пустых и искусственных контрольных таблицах в неинтерактивном режиме Matplotlib.
 - Контрольные таблицы использовались только для проверки кода, не сохранены как результаты анализа.
-- Полный запуск Notebook и SQL на сервере не выполнен: в текущем Python отсутствуют clickhouse-connect и Jupyter. Проверки графиков не подтверждают правильность серверного выполнения SQL.
+- Полный запуск Notebook и SQL на сервере не выполнен: при проверке Docker Engine и localhost:8123 недоступны, локальный .env отсутствует. Проверки графиков не подтверждают правильность серверного выполнения SQL.
+
+Дополнительно проверены стандартная схема nbformat и расчёт текстовых сводок на пустых и контрольных данных. Для интеграционной проверки необходимы работающий ClickHouse и локальные настройки подключения.
