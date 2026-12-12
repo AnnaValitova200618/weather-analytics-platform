@@ -1,0 +1,21 @@
+services:
+  superset:
+    build: ./superset
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Set SUPERSET_SECRET_KEY in .env}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD in .env}
+      ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Set SUPERSET_ADMIN_PASSWORD in .env}
+      ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.local}
+    volumes:
+      - ./superset:/app/pythonpath:ro
+      - analytics_superset_home:/app/superset_home
+    command: ["bash", "/app/pythonpath/init.sh"]
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+volumes:
+  analytics_superset_home:
