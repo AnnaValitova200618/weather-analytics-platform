@@ -20,5 +20,19 @@ services:
       retries: 5
     restart: unless-stopped
 
+  generator:
+    build:
+      context: ./generator
+      dockerfile: Dockerfile
+    container_name: weather_generator
+    env_file:
+      - .env
+    environment:
+      CLICKHOUSE_HOST: clickhouse
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   clickhouse_data:
