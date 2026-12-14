@@ -52,7 +52,7 @@ with app.app_context():
     charts=[
         chart('Температура по городам','analytics_hourly','echarts_timeseries_line',{'granularity_sqla':'hour','x_axis':'hour','markerEnabled':True,'markerSize':6,'time_grain_sqla':'PT1H','metrics':[metric('sum(avg_temperature * readings_count) / nullIf(sum(readings_count),0)','Температура')],'groupby':['city'],'adhoc_filters':[]}),
         chart('Структура погоды','analytics_readings','pie',{'groupby':['weather_type'],'metric':count,'adhoc_filters':[],'show_legend':True,'donut':True,'labels_outside':True}),
-        chart('Метки аномалий генератора','analytics_readings','table',{'query_mode':'aggregate','groupby':['city'],'metrics':[metric('countIf(is_anomaly=1)','Метки генератора'),count],'order_by_cols':[],'row_limit':100,'adhoc_filters':[]}),
+        chart('Метки аномалий генератора','analytics_readings','table',{'query_mode':'aggregate','groupby':['city'],'metrics':[metric('countIf(is_anomaly=1)','Метки генератора'),count],'order_by_cols':[],'row_limit':5,'order_desc':True,'adhoc_filters':[]}),
         chart('Всего наблюдений','analytics_readings','big_number_total',{'metric':count,'adhoc_filters':[]}),
     ]
     dash=db.session.query(Dashboard).filter_by(slug='meteopulse').one_or_none()

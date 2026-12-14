@@ -44,6 +44,29 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  jupyter:
+    build:
+      context: .
+      dockerfile: analytics/Dockerfile
+    ports:
+      - "127.0.0.1:8888:8888"
+    environment:
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:?Set JUPYTER_TOKEN}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_USER: weather_user
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    volumes:
+      - ./analytics:/project/analytics
+      - ./clickhouse/init:/project/clickhouse/init:ro
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost',8888),3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+
   bi-views:
     image: clickhouse/clickhouse-server:24.3
     environment:
