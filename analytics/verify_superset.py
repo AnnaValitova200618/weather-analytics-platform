@@ -21,7 +21,7 @@ def main():
     response=session.get(base+'/api/v1/dashboard/meteopulse/charts',timeout=30)
     response.raise_for_status()
     charts=response.json()['result']
-    assert len(charts)==4, 'Expected exactly four dashboard charts'
+    assert len(charts)==7, 'Expected exactly seven dashboard charts'
     results=[]
     for chart in charts:
         params=chart.get('form_data') or chart.get('params')
@@ -56,5 +56,5 @@ def main():
     target=ROOT/'analytics/results/superset-validation.json'
     target.parent.mkdir(exist_ok=True)
     target.write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')
-    print('PASS: four charts, city filtering and repeated requests served from cache')
+    print('PASS: seven charts, city filtering and repeated requests served from cache')
 if __name__=='__main__': main()

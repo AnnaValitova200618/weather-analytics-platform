@@ -54,6 +54,20 @@ with app.app_context():
         chart('Структура погоды','analytics_readings','pie',{'groupby':['weather_type'],'metric':count,'adhoc_filters':[],'show_legend':True,'donut':True,'labels_outside':True}),
         chart('Метки аномалий генератора','analytics_readings','table',{'query_mode':'aggregate','groupby':['city'],'metrics':[metric('countIf(is_anomaly=1)','Метки генератора'),count],'order_by_cols':[],'row_limit':5,'order_desc':True,'adhoc_filters':[]}),
         chart('Всего наблюдений','analytics_readings','big_number_total',{'metric':count,'adhoc_filters':[]}),
+        chart('Станции на связи за 15 минут', 'analytics_readings', 'big_number_total', {
+            'metric': metric('uniqExactIf(station_id, timestamp >= now() - INTERVAL 15 MINUTE)', 'Активные станции'),
+            'adhoc_filters': [],
+        }),
+        chart('Сильный ветер по городам · доля наблюдений', 'analytics_readings', 'table', {
+            'query_mode': 'aggregate', 'groupby': ['city'],
+            'metrics': [metric('round(100 * countIf(wind_speed >= 15) / count(), 1)', 'Ветер ≥ 15, %'), count],
+            'adhoc_filters': [], 'order_desc': True, 'show_cell_bars': True,
+        }),
+        chart('Поток данных по городам · наблюдений в час', 'analytics_hourly', 'echarts_timeseries_bar', {
+            'granularity_sqla': 'hour', 'x_axis': 'hour', 'time_grain_sqla': 'PT1H',
+            'metrics': [metric('sum(readings_count)', 'Наблюдения')],
+            'groupby': ['city'], 'adhoc_filters': [], 'stack': 'Stack',
+        }),
     ]
     dash=db.session.query(Dashboard).filter_by(slug='meteopulse').one_or_none()
     if dash is None:
@@ -66,7 +80,7 @@ with app.app_context():
         layout[row]={'id':row,'type':'ROW','children':[],'parents':['ROOT_ID','GRID_ID'],'meta':{'background':'BACKGROUND_TRANSPARENT'}}
         for ch in charts[i:i+2]:
             cid=f'CHART-{ch.id}';layout[row]['children'].append(cid)
-            layout[cid]={'id':cid,'type':'CHART','children':[],'parents':['ROOT_ID','GRID_ID',row],'meta':{'chartId':ch.id,'width':6,'height':48,'sliceName':ch.slice_name,'uuid':str(ch.uuid)}}
+            layout[cid]={'id':cid,'type':'CHART','children':[],'parents':['ROOT_ID','GRID_ID',row],'meta':{'chartId':ch.id,'width':12 if i == len(charts)-1 else 6,'height':48,'sliceName':ch.slice_name,'uuid':str(ch.uuid)}}
     dash.position_json=json.dumps(layout)
     dash.json_metadata=json.dumps({'refresh_frequency':10,'timed_refresh_immune_slices':[],'expanded_slices':{},'native_filter_configuration':[{'id':'NATIVE_FILTER-city','name':'Город','filterType':'filter_select','type':'NATIVE_FILTER','targets':[{'datasetId':datasets['analytics_readings'].id,'column':{'name':'city'}}],'defaultDataMask':{},'controlValues':{'multiSelect':True,'enableEmptyFilter':False,'inverseSelection':False,'searchAllOptions':False},'scope':{'rootPath':['ROOT_ID'],'excluded':[]},'cascadeParentIds':[],'chartsInScope':[c.id for c in charts]}]})
     db.session.commit()
