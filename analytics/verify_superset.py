@@ -42,6 +42,13 @@ def main():
             response.raise_for_status()
             payload=response.json()['result'][0]
             assert not payload.get('error'), payload.get('error')
+            cached_response = session.post(base+'/api/v1/chart/data', json={
+                'datasource': {'id': dataset_id, 'type': 'table'}, 'force': False,
+                'queries': [query], 'result_format': 'json', 'result_type': 'full'}, timeout=90)
+            cached_response.raise_for_status()
+            cached = cached_response.json()['result'][0]
+            assert cached.get('is_cached'), 'Repeated chart request did not use Redis cache'
+            assert cached.get('data') == payload.get('data'), 'Cached result differs'
             rows=payload.get('data',[])
             if city and 'city' in columns:
                 assert all(row['city']==city for row in rows)
@@ -49,5 +56,5 @@ def main():
     target=ROOT/'analytics/results/superset-validation.json'
     target.parent.mkdir(exist_ok=True)
     target.write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')
-    print('PASS: four chart queries, with and without city filter')
+    print('PASS: four charts, city filtering and repeated requests served from cache')
 if __name__=='__main__': main()
