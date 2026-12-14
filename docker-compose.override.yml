@@ -1,0 +1,60 @@
+services:
+  superset:
+    build: ./superset
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Set SUPERSET_SECRET_KEY in .env}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Set SUPERSET_ADMIN_PASSWORD in .env}
+      ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.local}
+    volumes:
+      - ./superset:/app/pythonpath:ro
+      - analytics_superset_home:/app/superset_home
+    command: ["bash", "/app/pythonpath/init.sh"]
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      bi-views:
+        condition: service_completed_successfully
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: superset
+      POSTGRES_DB: superset
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - analytics_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "superset"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  bi-views:
+    image: clickhouse/clickhouse-server:24.3
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ['clickhouse-client --host clickhouse --user weather_user --password "$${CLICKHOUSE_PASSWORD}" --multiquery < /setup/views.sql']
+    volumes:
+      - ./analytics/sql/05_superset_views.sql:/setup/views.sql:ro
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+volumes:
+  analytics_postgres:
+  analytics_superset_home:
