@@ -14,23 +14,39 @@
 | Superset + ClickHouse | [Настройка Superset](superset/README.md), отдельный Compose-файл |
 | 4 визуализации и общий фильтр | Температура, структура погоды, метки генератора, число наблюдений; фильтр города |
 
-## Как пользоваться
+## Архитектура
 
-Базовый запуск существующих сервисов:
-
-```powershell
-docker compose up -d --build
+```mermaid
+flowchart LR
+  Generator[Генератор] --> CH[(ClickHouse)]
+  CH --> MV[Почасовые агрегаты]
+  MV --> BI[Superset]
+  CH --> BI
+  CH --> JL[JupyterLab]
+  BI --> PG[(PostgreSQL: дашборды и пользователи)]
+  BI --> Cache[(Redis: кэш на 10 секунд)]
 ```
 
-Для Python-аналитики установите analytics/requirements.txt в виртуальное окружение и выполните:
+## Первый запуск
 
-```powershell
-python analytics/run_notebook.py
-```
+Скопируйте .env.example в .env, если этого файла ещё нет. Замените примеры паролей и токена своими значениями. Выполните `docker compose up -d --build` в корне проекта. Compose автоматически подключит docker-compose.override.yml. Служба bi-views завершится после подготовки витрин.
 
-Выполненный Notebook с графиками сохраняется в analytics/results/weather_analysis.executed.ipynb. Для Superset следуйте [отдельной инструкции](superset/README.md).
+| Сервис | Адрес или порт | Доступ |
+|---|---|---|
+| Superset | http://localhost:8088/superset/dashboard/meteopulse/ | admin, пароль SUPERSET_ADMIN_PASSWORD |
+| JupyterLab | http://localhost:8888/lab | JUPYTER_TOKEN |
+| ClickHouse | 8123 HTTP, 9000 native | weather_user, CLICKHOUSE_PASSWORD |
+| PostgreSQL / Redis | 5432 / 6379 внутри Compose | пароль PostgreSQL — POSTGRES_PASSWORD |
 
-В .env нужны локальные настройки. Пароли в Git не включаются. Не удаляйте Docker-том для повторного запуска. Если в существующем томе нет станций, скрипты инициализации автоматически повторно не выполняются: заполнение справочника выполняется отдельно, без удаления наблюдений. После изменения справочника генератор нужно перезапустить.
+Откройте notebooks/weather_analysis.ipynb в JupyterLab и выполните Run All. Для автоматического прогона используйте `docker compose exec -T jupyter python analytics/run_notebook.py`. Выходной файл появится в analytics/results.
+
+PostgreSQL сохраняет метаданные в отдельном томе. При переходе со старого локального SQLite проектный дашборд создаётся заново; пользовательские правки в старой метабазе автоматически не переносятся. Старый том сохраняется. Кэш результатов Redis обновляется через 10 секунд. Для проверки фильтра выберите город и нажмите Apply filters.
+
+## Графики из выполненного Notebook
+
+![Средняя температура по станциям](docs/images/stations.png)
+
+![Независимая оценка аномальности](docs/images/anomalies.png)
 
 ## Границы интерпретации
 
