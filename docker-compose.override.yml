@@ -1,4 +1,11 @@
 services:
+  generator:
+    environment:
+      GENERATOR_SEED: ${GENERATOR_SEED:-}
+    volumes:
+      - ./ops/run_generator.py:/app/run_generator.py:ro
+    command: ["python", "-u", "/app/run_generator.py"]
+    stop_signal: SIGINT
   superset:
     build: ./superset
     ports:
