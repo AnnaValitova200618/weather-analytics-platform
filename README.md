@@ -61,3 +61,18 @@ PostgreSQL сохраняет метаданные в отдельном том�
 ![Ошибки обнаружения аномалий](docs/images/detection-errors.png)
 
 Результаты сверки с заданием и планом приёмки приведены в [docs/acceptance.md](docs/acceptance.md).
+
+
+## Команды демонстрации в PowerShell
+
+```powershell
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=20 generator
+docker compose exec -T jupyter python analytics/demo.py
+docker compose exec -T jupyter python analytics/run_notebook.py
+docker compose exec -T jupyter python analytics/verify_superset.py
+docker compose exec redis redis-cli ping
+```
+
+Команда demo.py показывает число наблюдений и состояния почасовых агрегатов. Повторите её через несколько секунд, чтобы показать рост потока.

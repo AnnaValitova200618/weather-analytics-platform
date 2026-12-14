@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     load_dotenv(ROOT / '.env', encoding='utf-8-sig')
-    base = 'http://localhost:8088'
+    base = os.getenv('SUPERSET_URL', 'http://localhost:8088').rstrip('/')
     session = requests.Session()
     response = session.post(base+'/api/v1/security/login', json={
         'username':os.getenv('SUPERSET_ADMIN_USERNAME','admin'),
