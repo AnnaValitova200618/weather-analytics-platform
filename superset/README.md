@@ -10,8 +10,8 @@
 4. Запустите:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.analytics.yml up -d --build superset
-docker compose -f docker-compose.yml -f docker-compose.analytics.yml logs --tail=50 superset
+docker compose up -d --build superset
+docker compose logs --tail=50 superset
 ```
 
 Откройте http://localhost:8088/superset/dashboard/meteopulse/ . Пароль администратора находится в локальном .env. После первого создания пользователя изменение переменной не меняет его существующий пароль.
@@ -30,7 +30,7 @@ docker compose -f docker-compose.yml -f docker-compose.analytics.yml logs --tail
 Остановить только Superset без удаления данных:
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.analytics.yml stop superset
+docker compose stop superset
 ```
 
 Проверено на работающем Superset 3.1: созданы четыре графика, запросы каждого возвращают данные без фильтра и только город Sochi с фильтром. Для повторной проверки выполните `python analytics/verify_superset.py`; результаты проверки сохраняются в игнорируемом Git каталоге analytics/results.

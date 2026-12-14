@@ -1,38 +1,209 @@
 services:
-  clickhouse:
+  bi-views:
+    command:
+      - clickhouse-client --host clickhouse --user weather_user --password "$${CLICKHOUSE_PASSWORD}" --multiquery < /setup/views.sql
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+        required: true
+    entrypoint:
+      - /bin/sh
+      - -ec
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
     image: clickhouse/clickhouse-server:24.3
-    container_name: weather_clickhouse
-    ports:
-      - "8123:8123"
-      - "9000:9000"
     volumes:
-      - clickhouse_data:/var/lib/clickhouse
-      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./analytics/sql/05_superset_views.sql
+        target: /setup/views.sql
+        type: bind
+  clickhouse:
+    container_name: weather_clickhouse
     environment:
       CLICKHOUSE_DB: weather
-      CLICKHOUSE_USER: weather_user
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_USER: weather_user
     healthcheck:
-      test: ["CMD", "clickhouse-client", "--user", "weather_user", "--password", "${CLICKHOUSE_PASSWORD}", "--query", "SELECT 1"]
       interval: 10s
-      timeout: 5s
       retries: 5
+      test:
+        - CMD
+        - clickhouse-client
+        - --user
+        - weather_user
+        - --password
+        - ${CLICKHOUSE_PASSWORD}
+        - --query
+        - SELECT 1
+      timeout: 5s
+    image: clickhouse/clickhouse-server:24.3
+    ports:
+      - mode: ingress
+        protocol: tcp
+        published: "8123"
+        target: 8123
+      - mode: ingress
+        protocol: tcp
+        published: "9000"
+        target: 9000
     restart: unless-stopped
-
+    volumes:
+      - source: clickhouse_data
+        target: /var/lib/clickhouse
+        type: volume
+        volume: {}
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./clickhouse/init
+        target: /docker-entrypoint-initdb.d
+        type: bind
   generator:
     build:
       context: ./generator
       dockerfile: Dockerfile
+    command:
+      - python
+      - -u
+      - /app/run_generator.py
     container_name: weather_generator
-    env_file:
-      - .env
-    environment:
-      CLICKHOUSE_HOST: clickhouse
     depends_on:
       clickhouse:
         condition: service_healthy
+        required: true
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      - CLICKHOUSE_HOST=clickhouse
+      - GENERATOR_SEED=${GENERATOR_SEED:-}
     restart: unless-stopped
-
+    stop_signal: SIGINT
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./ops/run_generator.py
+        target: /app/run_generator.py
+        type: bind
+  jupyter:
+    build:
+      context: .
+      dockerfile: analytics/Dockerfile
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+        required: true
+    environment:
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_USER: weather_user
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:?Set JUPYTER_TOKEN}
+    healthcheck:
+      interval: 15s
+      retries: 12
+      test:
+        - CMD
+        - python
+        - -c
+        - import socket; socket.create_connection(('localhost',8888),3).close()
+      timeout: 5s
+    ports:
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "8888"
+        target: 8888
+    volumes:
+      - bind:
+          create_host_path: true
+        source: ./analytics
+        target: /project/analytics
+        type: bind
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./clickhouse/init
+        target: /project/clickhouse/init
+        type: bind
+  postgres:
+    environment:
+      POSTGRES_DB: superset
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_USER: superset
+    healthcheck:
+      interval: 5s
+      retries: 20
+      test:
+        - CMD
+        - pg_isready
+        - -U
+        - superset
+      timeout: 3s
+    image: postgres:16-alpine
+    volumes:
+      - source: analytics_postgres
+        target: /var/lib/postgresql/data
+        type: volume
+        volume: {}
+  redis:
+    healthcheck:
+      interval: 5s
+      retries: 20
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      timeout: 3s
+    image: redis:7-alpine
+  superset:
+    build:
+      context: ./superset
+    command:
+      - bash
+      - /app/pythonpath/init.sh
+    depends_on:
+      bi-views:
+        condition: service_completed_successfully
+        required: true
+      clickhouse:
+        condition: service_healthy
+        required: true
+      postgres:
+        condition: service_healthy
+        required: true
+      redis:
+        condition: service_healthy
+        required: true
+    environment:
+      ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.local}
+      ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Set SUPERSET_ADMIN_PASSWORD in .env}
+      ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Set SUPERSET_SECRET_KEY in .env}
+    ports:
+      - host_ip: 127.0.0.1
+        mode: ingress
+        protocol: tcp
+        published: "8088"
+        target: 8088
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./superset
+        target: /app/pythonpath
+        type: bind
+      - source: analytics_superset_home
+        target: /app/superset_home
+        type: volume
+        volume: {}
 volumes:
-  clickhouse_data:
+  analytics_postgres: null
+  analytics_superset_home: null
+  clickhouse_data: null
