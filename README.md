@@ -2,17 +2,77 @@
 
 Учебный проект: генератор синтетических метеонаблюдений, ClickHouse и аналитика. База и генератор разработаны в отдельном этапе коллегой; аналитика дополняет их без замены исходного кода.
 
-## Вариант 2 — аналитика и визуализация
+## Структура проекта
 
-| Требование | Реализация |
-|---|---|
-| Изучение структуры базы | [Описание схемы](analytics/README.md) |
-| Jupyter + ClickHouse | [Notebook](analytics/notebooks/weather_analysis.ipynb), clickhouse-connect |
-| Минимум 3 SQL-запроса | [SQL](analytics/sql): температура, сравнение станций, качество, выборка для детектора |
-| Минимум 2 графика | Почасовая температура, сравнение станций, баллы аномальности |
-| Аномалии и выводы | [Детектор](analytics/anomalies.py), [выводы](analytics/FINDINGS.md) |
-| Superset + ClickHouse | [Настройка Superset](superset/README.md), единый docker-compose.yml |
-| 7 визуализаций и общий фильтр | Температура, структура погоды, метки генератора, число наблюдений, станции на связи, частота сильного ветра и поток данных по часам; фильтр города |
+```text
+weather-analytics-platform/
+├── analytics/                      # Аналитика и визуализация данных
+│   ├── notebooks/
+│   │   └── weather_analysis.ipynb   # Аналитический Jupyter Notebook
+│   ├── sql/                         # SQL-запросы и представления
+│   │   ├── 01_hourly_temperature.sql
+│   │   ├── 02_station_comparison.sql
+│   │   ├── 03_quality_anomalies.sql
+│   │   ├── 04_recent_readings.sql
+│   │   └── 05_superset_views.sql
+│   ├── tests/                       # Тесты детектора аномалий
+│   ├── results/                     # Результаты выполнения анализа
+│   ├── anomalies.py                 # Независимый детектор аномалий
+│   ├── demo.py                      # Демонстрация данных и агрегатов
+│   ├── run_notebook.py              # Автоматический запуск Notebook
+│   ├── setup_views.py               # Подготовка аналитических представлений
+│   ├── verify_superset.py           # Проверка настройки Superset
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   ├── README.md
+│   └── FINDINGS.md                  # Результаты и ограничения анализа
+│
+├── clickhouse/
+│   └── init/
+│       ├── 01_schema.sql            # Схема БД, таблицы и Materialized View
+│       └── 02_seed_stations.sql     # Начальные данные метеостанций
+│
+├── generator/                       # Генератор синтетических метеоданных
+│   ├── src/
+│   │   ├── config.py                # Конфигурация и параметры генерации
+│   │   ├── database.py              # Подключение и запись в ClickHouse
+│   │   ├── weather.py               # Генерация погодных показателей
+│   │   ├── anomalies.py              # Генерация аномальных значений
+│   │   ├── generator.py              # Формирование метеонаблюдений
+│   │   ├── main.py                   # Основной цикл генератора
+│   │   └── __init__.py
+│   ├── requirements.txt
+│   └── Dockerfile
+│
+├── superset/                        # Конфигурация Apache Superset
+│   ├── bootstrap.py                 # Первоначальная настройка Superset
+│   ├── init.sh                      # Скрипт инициализации
+│   ├── superset_config.py           # Конфигурация Superset
+│   ├── Dockerfile
+│   └── README.md
+│
+├── ops/
+│   └── run_generator.py             # Скрипт запуска генератора в Compose
+│
+├── docs/
+│   ├── images/                      # Скриншоты дашборда и графиков
+│   └── acceptance.md                # Проверка требований и план приёмки
+│
+├── docker-compose.yml               # Запуск и взаимодействие сервисов
+├── .env.example                     # Пример переменных окружения
+├── .gitignore
+├── .gitattributes
+└── README.md
+```
+
+Основные компоненты проекта:
+
+- **ClickHouse** — хранение исходных метеонаблюдений и почасовых агрегатов.
+- **Generator** — создание и пакетная отправка синтетических погодных данных.
+- **JupyterLab** — исследовательский анализ данных и построение графиков.
+- **Apache Superset** — интерактивный дашборд и визуализация показателей.
+- **PostgreSQL** — хранение метаданных Superset.
+- **Redis** — кэширование результатов запросов Superset.
 
 ## Архитектура
 
