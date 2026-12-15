@@ -65,30 +65,22 @@ services:
     build:
       context: ./generator
       dockerfile: Dockerfile
-    command:
-      - python
-      - -u
-      - /app/run_generator.py
+
     container_name: weather_generator
+
     depends_on:
       clickhouse:
         condition: service_healthy
-        required: true
+
     env_file:
-      - path: .env
-        required: true
+      - .env
+
     environment:
-      - CLICKHOUSE_HOST=clickhouse
-      - GENERATOR_SEED=${GENERATOR_SEED:-}
+      CLICKHOUSE_HOST: clickhouse
+
     restart: unless-stopped
     stop_signal: SIGINT
-    volumes:
-      - bind:
-          create_host_path: true
-        read_only: true
-        source: ./ops/run_generator.py
-        target: /app/run_generator.py
-        type: bind
+
   jupyter:
     build:
       context: .
