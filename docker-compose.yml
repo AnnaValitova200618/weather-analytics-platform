@@ -79,7 +79,7 @@ services:
         required: true
     environment:
       - CLICKHOUSE_HOST=clickhouse
-      - GENERATOR_SEED=${GENERATOR_SEED:-}
+      - GENERATOR_SEED=${GENERATOR_SEED:-42}
     restart: unless-stopped
     stop_signal: SIGINT
     volumes:

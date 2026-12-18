@@ -1,6 +1,6 @@
 
 import os
-import random
+import hashlib
 import uuid
 import math
 import time
@@ -126,10 +126,6 @@ def get_stations(client):
     return result.result_rows
 
 
-def choose_station(stations):
-    return random.choice(stations)
-
-
 def get_season(month):
     if month in (12, 1, 2):
         return "winter"
@@ -138,72 +134,6 @@ def get_season(month):
     if month in (6, 7, 8):
         return "summer"
     return "autumn"
-
-
-def generate_temperature(city, local_time):
-    season = get_season(local_time.month)
-
-    min_temp, max_temp = CITY_TEMPERATURES[city][season]
-
-    # Суточное колебание: ночью прохладнее, днём теплее.
-    daily_change = -4 * math.cos(
-        2 * math.pi * (local_time.hour - 5) / 24
-    )
-
-    temperature = random.uniform(min_temp, max_temp) + daily_change
-
-    return round(temperature, 1)
-
-
-def generate_humidity(temperature):
-    # При повышении температуры типичная относительная влажность
-    base_humidity = 75 - (temperature - 10) * 0.8
-
-    humidity = random.gauss(base_humidity, 10)
-
-    return max(20, min(100, round(humidity)))
-
-
-def generate_pressure():
-    return round(random.gauss(1013, 8), 1)
-
-
-def generate_wind_speed():
-    # Небольшой ветер встречается чаще сильного.
-    return round(random.expovariate(1 / 4), 1)
-
-
-def generate_anomaly(temperature, humidity, pressure, wind_speed):
-    if random.random() >= 0.02:
-        return temperature, humidity, pressure, wind_speed, 0, ""
-
-    anomaly_type = random.choice([
-        "extreme_temperature",
-        "extreme_humidity",
-        "extreme_pressure",
-        "extreme_wind"
-    ])
-
-    if anomaly_type == "extreme_temperature":
-        temperature += random.choice([-1, 1]) * random.uniform(12, 20)
-
-    elif anomaly_type == "extreme_humidity":
-        humidity = random.choice([random.randint(5, 15), random.randint(95, 100)])
-
-    elif anomaly_type == "extreme_pressure":
-        pressure += random.choice([-1, 1]) * random.uniform(25, 40)
-
-    elif anomaly_type == "extreme_wind":
-        wind_speed += random.uniform(20, 35)
-
-    return (
-        round(temperature, 1),
-        max(0, min(100, round(humidity))),
-        round(pressure, 1),
-        round(wind_speed, 1),
-        1,
-        anomaly_type
-    )
 
 
 def determine_weather_type(humidity, wind_speed):
@@ -219,37 +149,43 @@ def determine_weather_type(humidity, wind_speed):
     return "Clear"
 
 
-def generate_reading(station):
+def generate_reading(station, utc_now, seed, sample_index):
     station_id, city, latitude, longitude = station
+    local_time = utc_now + timedelta(hours=CITY_UTC_OFFSETS[city])
+    low, high = CITY_TEMPERATURES[city][get_season(local_time.month)]
+    # A slow weather front shared by stations in the same city.
+    phase_key = hashlib.sha256(f"{seed}:{city}".encode()).digest()
+    phase = int.from_bytes(phase_key[:4], "big") / 2**32 * math.tau
+    front = math.sin(utc_now.timestamp() / (3 * 86400) * math.tau + phase)
+    hour = local_time.hour + local_time.minute / 60
+    daily = -math.cos((hour - 5) / 24 * math.tau)
+    temperature = round((low + high) / 2 + (high - low) * front / 4
+                        + 4 * daily + math.sin(station_id) * 0.6, 1)
+    humidity = round(max(20, min(100, 72 - 10 * daily + 15 * front)))
+    pressure = round(1013 - 10 * front, 1)
+    wind_speed = round(5 + 4 * front + math.sin(station_id), 1)
 
-    utc_now = datetime.now(timezone.utc)
-
-    utc_offset = CITY_UTC_OFFSETS[city]
-    local_time = utc_now + timedelta(hours=utc_offset)
-
-    temperature = generate_temperature(city, local_time)
-    humidity = generate_humidity(temperature)
-    pressure = generate_pressure()
-    wind_speed = generate_wind_speed()
-
-    (
-        temperature,
-        humidity,
-        pressure,
-        wind_speed,
-        is_anomaly,
-        anomaly_type
-    ) = generate_anomaly(
-        temperature,
-        humidity,
-        pressure,
-        wind_speed
-    )
+    event_key = f"{seed}:{station_id}:{utc_now.isoformat()}:{sample_index}"
+    digest = hashlib.sha256(event_key.encode()).digest()
+    is_anomaly = int(int.from_bytes(digest[:2], "big") < 1311)
+    anomaly_type = ""
+    if is_anomaly:
+        kind = digest[2] % 4
+        anomaly_type = ("extreme_temperature", "extreme_humidity",
+                        "extreme_pressure", "extreme_wind")[kind]
+        if kind == 0:
+            temperature = round(temperature + 16, 1)
+        elif kind == 1:
+            humidity = 10
+        elif kind == 2:
+            pressure = round(pressure - 30, 1)
+        else:
+            wind_speed = round(wind_speed + 25, 1)
 
     weather_type = determine_weather_type(humidity, wind_speed)
 
     return {
-        "reading_id": str(uuid.uuid4()),
+        "reading_id": str(uuid.uuid5(uuid.NAMESPACE_URL, event_key)),
         "station_id": station_id,
         "timestamp": utc_now.replace(tzinfo=None),
         "temperature": temperature,
@@ -282,12 +218,15 @@ def main():
 
         print(f"Загружено метеостанций: {len(stations)}\n")
 
+        seed = int(os.getenv('GENERATOR_SEED') or 42)
+        batch_number = 0
         while True:
+            batch_time = datetime.now(timezone.utc).replace(microsecond=0)
             readings = []
 
-            for _ in range(batch_size):
-                station = choose_station(stations)
-                reading = generate_reading(station)
+            for index in range(batch_size):
+                station = stations[(seed + batch_number * batch_size + index) % len(stations)]
+                reading = generate_reading(station, batch_time, seed, index)
                 readings.append(reading)
 
             batch = prepare_batch(readings)
@@ -301,6 +240,7 @@ def main():
                 f"Аномалий: {anomalies}"
             )
 
+            batch_number += 1
             time.sleep(interval)
 
     except KeyboardInterrupt:
