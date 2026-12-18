@@ -1,11 +1,14 @@
 
+<<<<<<< HEAD
 import os
 import hashlib
+=======
+>>>>>>> 9d19eba2875a552bafe5afc50d631a9b0f668bd9
 import uuid
-import math
-import time
+
 from datetime import datetime, timezone, timedelta
 
+<<<<<<< HEAD
 import clickhouse_connect
 from dotenv import load_dotenv
 
@@ -150,6 +153,22 @@ def determine_weather_type(humidity, wind_speed):
 
 
 def generate_reading(station, utc_now, seed, sample_index):
+=======
+from config import CITY_UTC_OFFSETS
+from weather import (
+    generate_temperature,
+    generate_humidity,
+    generate_pressure,
+    generate_wind_speed,
+    determine_weather_type
+)
+from anomalies import generate_anomaly
+
+
+def generate_reading(station):
+    """Создаёт одно погодное наблюдение для метеостанции."""
+
+>>>>>>> 9d19eba2875a552bafe5afc50d631a9b0f668bd9
     station_id, city, latitude, longitude = station
     local_time = utc_now + timedelta(hours=CITY_UTC_OFFSETS[city])
     low, high = CITY_TEMPERATURES[city][get_season(local_time.month)]
@@ -165,6 +184,7 @@ def generate_reading(station, utc_now, seed, sample_index):
     pressure = round(1013 - 10 * front, 1)
     wind_speed = round(5 + 4 * front + math.sin(station_id), 1)
 
+<<<<<<< HEAD
     event_key = f"{seed}:{station_id}:{utc_now.isoformat()}:{sample_index}"
     digest = hashlib.sha256(event_key.encode()).digest()
     is_anomaly = int(int.from_bytes(digest[:2], "big") < 1311)
@@ -181,7 +201,35 @@ def generate_reading(station, utc_now, seed, sample_index):
             pressure = round(pressure - 30, 1)
         else:
             wind_speed = round(wind_speed + 25, 1)
+=======
+    utc_now = datetime.now(timezone.utc)
 
+    utc_offset = CITY_UTC_OFFSETS[city]
+    local_time = utc_now + timedelta(hours=utc_offset)
+
+    # Генерация основных погодных показателей.
+    temperature = generate_temperature(city, local_time)
+    humidity = generate_humidity(temperature)
+    pressure = generate_pressure()
+    wind_speed = generate_wind_speed()
+
+    # Проверка и внесение аномалии.
+    (
+        temperature,
+        humidity,
+        pressure,
+        wind_speed,
+        is_anomaly,
+        anomaly_type
+    ) = generate_anomaly(
+        temperature,
+        humidity,
+        pressure,
+        wind_speed
+    )
+>>>>>>> 9d19eba2875a552bafe5afc50d631a9b0f668bd9
+
+    # Определение типа погоды.
     weather_type = determine_weather_type(humidity, wind_speed)
 
     return {
@@ -196,6 +244,7 @@ def generate_reading(station, utc_now, seed, sample_index):
         "is_anomaly": is_anomaly,
         "anomaly_type": anomaly_type
     }
+<<<<<<< HEAD
 
 
 def main():
@@ -255,3 +304,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+=======
+>>>>>>> 9d19eba2875a552bafe5afc50d631a9b0f668bd9

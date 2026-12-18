@@ -9,4 +9,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src/ ./src/
 
-CMD ["python", "-u", "src/generator.py"]
+CMD ["python", "-u", "src/main.py"]
