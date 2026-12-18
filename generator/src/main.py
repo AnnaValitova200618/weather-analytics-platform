@@ -1,5 +1,6 @@
 
-import random
+import os
+from datetime import datetime, timezone
 import time
 
 from config import GENERATOR_INTERVAL, GENERATOR_BATCH_SIZE
@@ -34,13 +35,16 @@ def main():
 
         print(f"Загружено метеостанций: {len(stations)}\n")
 
+        seed = int(os.getenv('GENERATOR_SEED') or 42)
+        batch_number = 0
         while True:
+            batch_time = datetime.now(timezone.utc).replace(microsecond=0)
             readings = []
 
             # Формирование пакета наблюдений.
-            for _ in range(GENERATOR_BATCH_SIZE):
-                station = random.choice(stations)
-                reading = generate_reading(station)
+            for index in range(GENERATOR_BATCH_SIZE):
+                station = stations[(seed + batch_number * GENERATOR_BATCH_SIZE + index) % len(stations)]
+                reading = generate_reading(station, batch_time, seed, index)
                 readings.append(reading)
 
             # Подготовка и запись пакета.
@@ -56,6 +60,7 @@ def main():
                 f"Аномалий: {anomalies}"
             )
 
+            batch_number += 1
             time.sleep(GENERATOR_INTERVAL)
 
     except KeyboardInterrupt:

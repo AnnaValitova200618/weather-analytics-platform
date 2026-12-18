@@ -76,13 +76,8 @@ services:
       - .env
 
     environment:
-<<<<<<< HEAD
-      - CLICKHOUSE_HOST=clickhouse
-      - GENERATOR_SEED=${GENERATOR_SEED:-42}
-=======
       CLICKHOUSE_HOST: clickhouse
-
->>>>>>> 9d19eba2875a552bafe5afc50d631a9b0f668bd9
+      GENERATOR_SEED: ${GENERATOR_SEED:-42}
     restart: unless-stopped
     stop_signal: SIGINT
 
